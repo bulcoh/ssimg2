@@ -13243,5 +13243,34 @@
       ]
     },
     "imageUrl": "https://pub-db73e50451904383ad80cd40bdd21e82.r2.dev/2026-12-29.jpg"
+  },
+  "20261230": {
+    "strong": 29,
+    "cooldown": 0,
+    "swim": 0,
+    "run": 0,
+    "workout": {
+      "title": "legs rcvr",
+      "datetime": "2026년 12월 30일 수요일 오후 3:47",
+      "duration": 29,
+      "totalSets": 6,
+      "exercises": [
+        {
+          "name": "Front Squat (Barbell)",
+          "sets": 3,
+          "warms": 2,
+          "drops": 0,
+          "fails": 0
+        },
+        {
+          "name": "Romanian Deadlift (Barbell)",
+          "sets": 3,
+          "warms": 3,
+          "drops": 0,
+          "fails": 0
+        }
+      ]
+    },
+    "imageUrl": "https://pub-db73e50451904383ad80cd40bdd21e82.r2.dev/2026-12-30.jpg"
   }
 }
