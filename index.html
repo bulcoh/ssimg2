@@ -315,7 +315,7 @@ document.getElementById('buildStamp').textContent = `build ${y}${m}${day}_${ampm
         }
     }
 async function pushToGithub(type, mins, dateStr) {
-    const cooldownVal = Number(currentParsed?.cooldownMins) || 0;
+    const cooldownVal = type === 'strong' ? (Number(currentParsed?.cooldownMins) || 0) : 0;
     if (!checkToken()) return;
 
     const pushBtn = document.getElementById('pushGithubBtn');
@@ -332,8 +332,8 @@ async function pushToGithub(type, mins, dateStr) {
             const json = await res.json();
             sha = json.sha;
             if (!json.content) {
-                // 1MB 초과 등으로 content가 비어있는 경우 → raw URL로 재시도
-                const rawRes = await fetch(`https://raw.githubusercontent.com/${GITHUB_REPO}/main/data.json?t=${Date.now()}`);
+                // 1MB 초과 시 content가 비어서 옴 → 같은 API에서 원본으로 다시 받기 (캐시된 옛 데이터 방지)
+                const rawRes = await fetch(url + '?raw=' + Date.now(), { headers: { "Authorization": `Bearer ${GITHUB_TOKEN}`, "Accept": "application/vnd.github.raw+json" } });
                 if (!rawRes.ok) throw new Error('raw fetch도 실패');
                 currentData = await rawRes.json();
             } else {
@@ -407,7 +407,10 @@ async function pushToGithub(type, mins, dateStr) {
             if (sizeKB > SIZE_WARN_THRESHOLD_KB) {
                 sizeWarn = `\n\n⚠️ data.json 용량 ${sizeKB.toFixed(0)}KB — 1MB(1024KB) 근접!`;
             }
-            alert(`✅ strong ${mins - cooldownVal}분 / cooldown ${cooldownVal}분 저장 완료!${thumbNote}`);
+            const doneMsg = type === 'strong'
+                ? `✅ strong ${mins - cooldownVal}분 / cooldown ${cooldownVal}분 저장 완료!${thumbNote}`
+                : `✅ ${type === 'swim' ? '수영' : '달리기'} ${mins}분이 추가되었습니다.`;
+            alert(doneMsg + sizeWarn);
             await rebuildLogTxt(currentData);
         } else {
             const errorDetail = await putRes.json();
@@ -803,7 +806,9 @@ https://link.strong.app/swnxgzke`;
             const strong = item.strong || 0;
             const cardio = (item.cooldown || 0) + (item.swim || 0) + (item.run || 0);
             const formattedDate = dateStr.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
-            lines.push(`${formattedDate},${strong},${cardio}`);
+            // 4번째 칸: 루틴 이름 (쉼표/줄바꿈은 칸이 깨지지 않게 공백으로)
+            const title = (item.workout?.title || '').replace(/[,\r\n]+/g, ' ').trim();
+            lines.push(`${formattedDate},${strong},${cardio}` + (title ? `,${title}` : ''));
         }
         const content = lines.join('\n') + '\n';
         const encoded = btoa(unescape(encodeURIComponent(content)));
