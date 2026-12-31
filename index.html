@@ -20,9 +20,9 @@
         h2 { font-family: 'Archivo Black', sans-serif; text-align: center; color: #ff4757; font-size: 24px; margin-top: 0; }
 
         textarea {
-            width: 100%; height: 100px; background: #333; border: 1px solid #444; color: #fff;
+            flex: 8; width: 100%; height: 120px; background: #333; border: 1px solid #444; color: #fff;
             padding: 10px; border-radius: 10px; margin-bottom: 1px; resize: none; outline: none; box-sizing: border-box;
-            -webkit-user-select: text; font-size: 16px; user-select: none;
+            font-size: 16px; -webkit-user-select: text; user-select: text;
         }
 
         .btn { background: #ff4757; color: white; padding: 18px; border: none; border-radius: 15px; font-weight: bold; cursor: pointer; width: 100%; font-size: 18px; margin-bottom: 10px; -webkit-appearance: none; box-sizing: border-box; appearance: none; }
@@ -103,7 +103,6 @@
 .btn-run.active  { background: #1a8a47 !important; opacity: 0.7; }
 
     </style>
-    <link rel="manifest" href="manifest.json">
 
     <script src="https://cdn.jsdelivr.net/npm/exifreader/dist/exif-reader.min.js"></script>
 
@@ -135,7 +134,7 @@
 <div class="editor">
     <h2>SSimage 2</h2>
 <div style="display:flex; gap:8px; margin-bottom:10px;">
-    <textarea id="logInput" placeholder="Strong 로그를 복사해 넣으세요..." style="flex:8; height:120px; background:#333; border:1px solid #444; color:#fff; padding:10px; border-radius:10px; resize:none; outline:none; box-sizing:border-box; -webkit-user-select:text; font-size:16px;"></textarea>
+    <textarea id="logInput" placeholder="Strong 로그를 복사해 넣으세요..."></textarea>
     <button onclick="pasteLog()" style="flex:1; height:120px; background:#444; color:#fff; border:none; border-radius:10px; font-size:13px; font-weight:bold; cursor:pointer; -webkit-appearance:none;">📋<br>붙여<br>넣기</button>
 </div>
 
@@ -154,7 +153,7 @@
 
     <div class="photo-group">
 <input type="file" id="imageInput" accept="image/*" style="display:none">
-<input type="file" id="cameraInput" accept="image/*" capture style="display:none" style="display:none">
+<input type="file" id="cameraInput" accept="image/*" capture style="display:none">
 <label for="imageInput" class="btn btn-sub" id="fileLabel" style="display: block; text-align: center; width: 100%; box-sizing: border-box;">
     🖼️ 사진 선택하기
 </label>
@@ -630,6 +629,7 @@ https://link.strong.app/swnxgzke`;
     window.addEventListener("load", async () => {
         const urlParams = new URLSearchParams(window.location.search);
         const URLLog = urlParams.get('log');
+        if (URLLog) setTimeout(() => document.getElementById("imageInput").click(), 500);
         if (URLLog && !URLLog.includes("{clipboard}")) {
             document.getElementById("logInput").value = decodeURIComponent(URLLog);
         } else {
@@ -675,7 +675,7 @@ https://link.strong.app/swnxgzke`;
         paragraphs.slice(1).forEach(para => {
             const lines = para.split('\n').map(l => l.trim());
             let foundName = "", setsInPara = 0, dropSets = 0, failSets = 0, warmSets = 0, hasRecord = false, noteText = "";
-            let setReps = [], warmReps = [], dropReps = [], orderedSets = [];
+            let orderedSets = [];
             lines.forEach(line => {
                 const isSet = /^(세트\s*\d+|W\d*|F\d*|D\d*|Set\s*\d+):/i.test(line);
                 if (isSet) {
@@ -690,13 +690,12 @@ https://link.strong.app/swnxgzke`;
                         : repsMatch ? parseInt(repsMatch[1] || repsMatch[2]) : 0;
                     if (isWarm) {
                         warmSets++;
-                        warmReps.push(reps);
                         orderedSets.push({type:'warm', reps:reps});
                     } else {
                         totalSets++;
-                        if (isDrop) { dropSets++; dropReps.push(reps); orderedSets.push({type:'drop', reps:reps}); }
-                        else if (isFail) { failSets++; setsInPara++; setReps.push(reps); orderedSets.push({type:'normal', reps:reps}); }
-                        else { setsInPara++; setReps.push(reps); orderedSets.push({type:'normal', reps:reps}); }
+                        if (isDrop) { dropSets++; orderedSets.push({type:'drop', reps:reps}); }
+                        else if (isFail) { failSets++; setsInPara++; orderedSets.push({type:'normal', reps:reps}); }
+                        else { setsInPara++; orderedSets.push({type:'normal', reps:reps}); }
                     }
                 } else if (line.startsWith('노트:')) {
                     noteText = line.replace('노트:', '').trim();
@@ -704,7 +703,7 @@ https://link.strong.app/swnxgzke`;
                     foundName = line;
                 }
             });
-            if (foundName && (hasRecord || warmSets > 0)) exerciseList.push({ name: foundName, sets: setsInPara, drops: dropSets, fails: failSets, warms: warmSets, note: noteText, setReps: setReps, warmReps: warmReps, dropReps: dropReps, orderedSets });
+            if (foundName && (hasRecord || warmSets > 0)) exerciseList.push({ name: foundName, sets: setsInPara, drops: dropSets, fails: failSets, warms: warmSets, note: noteText, orderedSets });
         });
 
         let cooldownMins = 0;
@@ -957,16 +956,6 @@ https://link.strong.app/swnxgzke`;
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
     }
 
-   // ─── 유틸: 지정 영역 안에 비율 유지 + 잘림 없이(contain) 중앙 배치 ─────────
-function drawImageContain(img, dx, dy, dw, dh) {
-    const iw = img.naturalWidth || img.width;
-    const ih = img.naturalHeight || img.height;
-    const scale = Math.min(dw / iw, dh / ih); // cover와 반대로 min 사용 → 잘림 없음
-    const sw = iw * scale, sh = ih * scale;
-    const sx = dx + (dw - sw) / 2;
-    const sy = dy + (dh - sh) / 2;
-    ctx.drawImage(img, sx, sy, sw, sh);
-    }
    // ─── TYPE D (액자형 — 동일 스케일로 축소, 비율 유지, 남는 공간은 중앙 정렬) ───
 async function drawTypeD(img, workoutTitle, dateTime, duration, totalSets, exerciseList) {
     const FULL_W = 1080, FULL_H = 1350;
@@ -1041,7 +1030,7 @@ async function drawTypeD(img, workoutTitle, dateTime, duration, totalSets, exerc
             exerciseList.forEach(function(ex) {
                 const map = exMap[ex.name];
                 if (!map) return;
-                const sets = ex.sets + (ex.drops||0) + (ex.fails||0);
+                const sets = ex.sets + (ex.drops||0);
                 if (map.main && scores[map.main] !== undefined) scores[map.main] += sets * 1.0;
                 if (map.sub  && scores[map.sub]  !== undefined) scores[map.sub]  += sets * 0.5;
             });
@@ -1190,16 +1179,7 @@ async function drawTypeD(img, workoutTitle, dateTime, duration, totalSets, exerc
             const rowOffset  = colHeights.slice(0, row).reduce(function(s,h){return s+h;},0);
             const ex_y = (isRight ? rightStart : leftStart) + rowOffset;
 
-            const wReps = ex.warmReps || [], sReps = ex.setReps || [], dReps = ex.dropReps || [];
-            const allSets = ex.orderedSets && ex.orderedSets.length
-                ? ex.orderedSets
-                : (function() {
-                    const arr = [];
-                    for (let w=0; w<(ex.warms||0); w++) arr.push({type:'warm',  reps: wReps[w]||0});
-                    for (let s=0; s<ex.sets;       s++) arr.push({type:'normal', reps: sReps[s]||0});
-                    for (let d=0; d<(ex.drops||0); d++) arr.push({type:'drop',   reps: dReps[d]||0});
-                    return arr;
-                })();
+            const allSets = ex.orderedSets || [];
 
             const lines = Math.max(1, Math.ceil(allSets.length / maxPR));
 
@@ -1286,14 +1266,6 @@ async function drawTypeD(img, workoutTitle, dateTime, duration, totalSets, exerc
         ctx.closePath();
     }
 
-    (function(){
-        const params = new URLSearchParams(location.search);
-        const data = params.get("log");
-        if (data) {
-            document.getElementById("logInput").value = decodeURIComponent(data);
-            setTimeout(()=>{ document.getElementById("imageInput").click(); }, 500);
-        }
-    })();
 </script>
 </body>
 </html>
